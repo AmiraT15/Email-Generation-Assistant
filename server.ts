@@ -11,7 +11,7 @@ async function startServer() {
 
   app.post('/api/generate', async (req, res) => {
     try {
-      const { apiKey, intent, keyFacts, senderName, recipientName, senderEmail, recipientEmail, tone, length, strategy } = req.body;
+      const { apiKey, intent, keyFacts, senderName, recipientName, senderEmail, recipientEmail, tone, length, strategy, targetModel } = req.body;
       
       const effectiveApiKey = apiKey || process.env.GEMINI_API_KEY;
       
@@ -95,7 +95,7 @@ After reasoning through these steps, output the final drafted email.\n`;
       }
 
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: targetModel || 'gemini-3.1-flash-lite',
         contents: prompt,
         config: {
             systemInstruction,
@@ -129,7 +129,7 @@ After reasoning through these steps, output the final drafted email.\n`;
       const prompt = `Based on the following email intent, provide 3 to 4 plausible key facts that might be included in such an email. Provide them as a simple bulleted list with using a bullet character (•). Do not include any other conversational text or pleasantries, just the bullets. Intent: "${intent}"`;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.1-flash-lite',
         contents: prompt
       });
 
@@ -142,7 +142,7 @@ After reasoning through these steps, output the final drafted email.\n`;
 
   app.post('/api/evaluate', async (req, res) => {
     try {
-      const { emailText, intent, keyFacts, tone } = req.body;
+      const { emailText, intent, keyFacts, tone, referenceEmail } = req.body;
       const effectiveApiKey = process.env.GEMINI_API_KEY;
       
       if (!effectiveApiKey) {
@@ -160,6 +160,7 @@ Original request:
 Intent: ${intent || 'Not specified'}
 Key Facts: ${keyFacts || 'Not specified'}
 Tone: ${tone || 'Not specified'}
+${referenceEmail ? `\nHuman Reference Email (Ideal Output):\n${referenceEmail}\n` : ''}
 
 Generated Email:
 ${emailText}
@@ -168,21 +169,21 @@ Provide an evaluation strictly in JSON format matching this schema:
 {
   "factRecall": {
     "score": <number 1-10>,
-    "explanation": "<string explaining if every key fact was woven in naturally, not skipped or listed mechanically>"
+    "explanation": "<string explaining if every key fact was woven in naturally, not skipped or listed mechanically. Use the Human Reference Email to assess naturalness if provided.>"
   },
   "toneAccuracy": {
     "score": <number 1-10>,
-    "explanation": "<string explaining if the email's word choice, sentence rhythm, and register authentically match the requested tone>"
+    "explanation": "<string explaining if the email's word choice, sentence rhythm, and register authentically match the requested tone. Compare against the Human Reference Email if provided.>"
   },
   "clarityFluency": {
     "score": <number 1-10>,
-    "explanation": "<string explaining if it is grammatically clean, logically sequenced, appropriately concise, and immediately sendable>"
+    "explanation": "<string explaining if it is grammatically clean, logically sequenced, appropriately concise, and immediately sendable. The Human Reference Email serves as a baseline for formatting and structure.>"
   }
 }
 `;
 
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.1-flash-lite',
         contents: prompt,
         config: {
             responseMimeType: 'application/json',

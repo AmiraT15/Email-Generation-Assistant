@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    match /generated_emails/{emailId} {
+      allow create: if request.resource.data.keys().hasAll(['intent', 'generatedText', 'createdAt', 'userId']);
+      allow read: if true;
+      allow update, delete: if false;
+    }
+  }
+}
+
